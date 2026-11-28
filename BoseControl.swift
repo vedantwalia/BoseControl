@@ -12,6 +12,7 @@ import IOBluetooth
 let deviceAddress = "68-f2-1f-45-c2-71"
 let bmapChannel: BluetoothRFCOMMChannelID = 8
 let modeNames = ["Quiet", "Aware", "Commute", "Home"]   // index = value of 1f.03
+let modeSymbols = ["waveform.slash", "waveform", "tram.fill", "house.fill"]
 // --------------------
 
 struct Frame { let block: UInt8; let function: UInt8; let op: UInt8; let payload: [UInt8] }
@@ -86,8 +87,21 @@ final class BoseLink: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDelega
     }
 
     private func query() {
-        send([0x1f, 0x03, 0x01, 0x00])   // mode
+        queryMode()
         send([0x02, 0x02, 0x01, 0x00])   // battery
+    }
+
+    private func queryMode() {
+        send([0x1f, 0x03, 0x01, 0x00])
+    }
+
+    private func retryInitialModeRead(_ attemptsRemaining: Int) {
+        guard attemptsRemaining > 0, mode == nil,
+              let ch = channel, ch.isOpen() else { return }
+        queryMode()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in
+            self?.retryInitialModeRead(attemptsRemaining - 1)
+        }
     }
 
     func setMode(_ index: Int) {
@@ -105,29 +119,37 @@ final class BoseLink: NSObject, ObservableObject, IOBluetoothRFCOMMChannelDelega
     // MARK: IOBluetoothRFCOMMChannelDelegate
 
     func rfcommChannelOpenComplete(_ rfcommChannel: IOBluetoothRFCOMMChannel!, status error: IOReturn) {
-        opening = false
-        note("open complete, status \(error)")
-        if error == kIOReturnSuccess {
-            channel = rfcommChannel
-            buffer = []
-            connected = true
-            query()
-        } else {
-            channel = nil
+        DispatchQueue.main.async {
+            self.opening = false
+            self.note("open complete, status \(error)")
+            if error == kIOReturnSuccess {
+                self.channel = rfcommChannel
+                self.buffer = []
+                self.connected = true
+                self.query()
+                self.retryInitialModeRead(3)
+            } else {
+                self.channel = nil
+            }
         }
     }
 
     func rfcommChannelData(_ rfcommChannel: IOBluetoothRFCOMMChannel!,
                            data dataPointer: UnsafeMutableRawPointer!, length dataLength: Int) {
-        buffer.append(contentsOf: UnsafeBufferPointer(
+        let bytes = Array(UnsafeBufferPointer(
             start: dataPointer.assumingMemoryBound(to: UInt8.self), count: dataLength))
-        for f in parseFrames(&buffer) { handle(f) }
+        DispatchQueue.main.async {
+            self.buffer.append(contentsOf: bytes)
+            for f in parseFrames(&self.buffer) { self.handle(f) }
+        }
     }
 
     func rfcommChannelClosed(_ rfcommChannel: IOBluetoothRFCOMMChannel!) {
-        note("channel closed by remote")
-        channel = nil
-        setDisconnected()
+        DispatchQueue.main.async {
+            self.note("channel closed by remote")
+            self.channel = nil
+            self.setDisconnected()
+        }
     }
 }
 
@@ -143,10 +165,13 @@ struct BoseControlApp: App {
                 Button {
                     link.setMode(i)
                 } label: {
-                    if link.mode == i {
-                        Label(modeNames[i], systemImage: "checkmark")
-                    } else {
-                        Text(modeNames[i])
+                    HStack {
+                        Label(modeNames[i], systemImage: modeSymbols[i])
+                        Spacer(minLength: 12)
+                        if link.mode == i {
+                            Image(systemName: "checkmark")
+                                .font(.caption.weight(.semibold))
+                        }
                     }
                 }
             }
