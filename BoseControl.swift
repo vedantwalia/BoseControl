@@ -165,14 +165,10 @@ struct BoseControlApp: App {
                 Button {
                     link.setMode(i)
                 } label: {
-                    HStack {
-                        Label(modeNames[i], systemImage: modeSymbols[i])
-                        Spacer(minLength: 12)
-                        if link.mode == i {
-                            Image(systemName: "checkmark")
-                                .font(.caption.weight(.semibold))
-                        }
-                    }
+                    Label(
+                        link.mode == i ? "\(modeNames[i]) (Active)" : modeNames[i],
+                        systemImage: modeSymbols[i]
+                    )
                 }
             }
             .disabled(!link.connected)
