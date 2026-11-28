@@ -1,65 +1,74 @@
 # BoseControl
 
-BoseControl is a macOS menu bar app for Bose QuietComfort Headphones (2023). It
-shows the battery level and lets you switch between Quiet, Aware, Commute, and
-Home noise-control modes over Bluetooth.
+### Bose noise control, one click away.
 
-The app only connects when the headphones are already connected to your Mac; it
-does not take the Bluetooth connection away from another device.
+A lightweight macOS menu bar companion for **Bose QuietComfort Headphones (2023)**.
+Switch noise-control modes, see which mode is active, and check battery level
+from one compact panel.
 
-## Requirements
+<p align="center">
+  <img src="assets/bosecontrol-popover.png" alt="BoseControl panel showing the Quiet, Aware, Commute, and Home modes" width="480">
+</p>
+
+## What it does
+
+- Switch between **Quiet**, **Aware**, **Commute**, and **Home** noise-control modes.
+- Read the mode already active on the headphones when BoseControl connects.
+- Check the headphone battery level.
+- Show a distinct icon for each mode in the popover.
+
+BoseControl only opens its control channel when the headphones are already
+connected to your Mac. It does not force a Bluetooth connection or take the
+headphones away from another device.
+
+## Get started
+
+### Requirements
 
 - macOS 13 or later
 - Swift compiler and Apple frameworks from the Xcode Command Line Tools
-- Bose headphones paired with and connected to your Mac
+- Bose QuietComfort Headphones (2023), paired with and connected to your Mac
 
-## Build and run
+### Build and run
 
-1. Find the headphones' Bluetooth address by building the probe tool and running
-   `./bmapprobe list` (see [BMAP probe](#bmap-probe) below).
+1. Build the device probe and find the headphones' Bluetooth address:
+
+   ```sh
+   swiftc -O bmapprobe.swift -o bmapprobe -framework IOBluetooth
+   ./bmapprobe list
+   ```
+
 2. Set `deviceAddress` near the top of `BoseControl.swift` to that address,
    using hyphens between the address pairs.
-3. Build the app:
+3. Build and open the app:
 
    ```sh
    ./build.sh
-   ```
-
-4. Open it:
-
-   ```sh
    open BoseControl.app
    ```
 
-macOS may ask you to allow Bluetooth access. The build script uses ad-hoc code
-signing and does not create a distributable installer.
+On first launch, macOS may ask you to allow Bluetooth access. The build uses
+ad-hoc code signing and does not create a notarized installer.
 
 ## BMAP probe
 
-`bmapprobe.swift` is a command-line utility for inspecting paired Bluetooth
-devices and exploring the Bose BMAP RFCOMM service. Compile it with:
+`bmapprobe.swift` is a command-line utility for inspecting paired devices and
+exploring the Bose BMAP RFCOMM service.
 
 ```sh
-swiftc -O bmapprobe.swift -o bmapprobe -framework IOBluetooth
+./bmapprobe services <address>       # Inspect Bluetooth services
+./bmapprobe probe <address> [channel] # Find a BMAP RFCOMM channel
+./bmapprobe watch <address> <channel> # Watch reported state changes
 ```
 
-Examples:
-
-```sh
-./bmapprobe list
-./bmapprobe services <address>
-./bmapprobe probe <address> [channel]
-./bmapprobe watch <address> <channel>
-```
-
-The probe also provides `send` and `sweep` commands. Use them only when you
-understand the data being sent to the headphones.
+The probe also provides `send` and `sweep` commands. They send protocol
+requests to the headphones; use them only if you understand the data being
+sent.
 
 ## Notes
 
-- The implementation targets Bose QuietComfort Headphones (2023); other Bose
-  models may use different services or protocol behavior.
-- `build.sh` recreates `BoseControl.app`. Generated app and probe binaries are
-  excluded from version control.
-- The Bluetooth protocol details were determined experimentally and may vary
-  across firmware versions.
+- Other Bose models may use different services or protocol behavior.
+- `build.sh` recreates `BoseControl.app`; the generated app and probe binary
+  are excluded from version control.
+- Bluetooth protocol details were determined experimentally and may vary by
+  firmware version.

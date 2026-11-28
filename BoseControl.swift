@@ -159,28 +159,73 @@ struct BoseControlApp: App {
 
     var body: some Scene {
         MenuBarExtra {
-            Text(link.connected ? "QuietComfort Headphones" : "Not connected")
-            Divider()
-            ForEach(modeNames.indices, id: \.self) { i in
-                Button {
-                    link.setMode(i)
-                } label: {
-                    Label(
-                        link.mode == i ? "\(modeNames[i]) (Active)" : modeNames[i],
-                        systemImage: modeSymbols[i]
-                    )
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    Image(systemName: "headphones")
+                        .font(.title2)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("QuietComfort Headphones")
+                            .font(.headline)
+                        Text(link.connected ? "Connected" : "Not connected")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
                 }
+
+                Divider()
+                Text("Noise Control")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
+                    ForEach(modeNames.indices, id: \.self) { i in
+                        Button {
+                            link.setMode(i)
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: modeSymbols[i])
+                                    .font(.title3)
+                                    .frame(width: 24)
+                                Text(modeNames[i])
+                                    .lineLimit(1)
+                                Spacer(minLength: 0)
+                                if link.mode == i {
+                                    Image(systemName: "checkmark")
+                                        .font(.caption.weight(.semibold))
+                                }
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 40)
+                        }
+                        .buttonStyle(.bordered)
+                        .tint(link.mode == i ? .accentColor : .secondary)
+                        .disabled(!link.connected)
+                    }
+                }
+
+                if let m = link.mode, m >= modeNames.count {
+                    Text("Mode \(m)")
+                        .font(.caption)
+                }
+
+                if let b = link.battery {
+                    HStack {
+                        Image(systemName: "battery.100")
+                        Text("Battery \(b)%")
+                    }
+                    .font(.caption)
+                }
+
+                Divider()
+                Button("Quit BoseControl", systemImage: "power") {
+                    NSApplication.shared.terminate(nil)
+                }
+                .buttonStyle(.plain)
             }
-            .disabled(!link.connected)
-            if let m = link.mode, m >= modeNames.count {
-                Text("Mode \(m)")
-            }
-            Divider()
-            if let b = link.battery { Text("Battery \(b)%") }
-            Button("Quit") { NSApplication.shared.terminate(nil) }
-                .keyboardShortcut("q")
+            .padding(16)
+            .frame(width: 290)
         } label: {
             Image(systemName: "headphones")
         }
+        .menuBarExtraStyle(.window)
     }
 }
